@@ -13,6 +13,17 @@ const nanoid = customAlphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklm
 
 const SPAM_SCORE_THRESHOLD = 0.7;
 
+// Tiered TTLs (seconds) based on click count.
+// Works with allkeys-lfu: hot URLs get a longer TTL so their LFU counter
+// has more time to accumulate, making them less likely to be evicted under
+// memory pressure before the TTL expires.
+function ttlForClickCount(clicks: number): number {
+  if (clicks >= 1000) return 60 * 60;      // 1 hour  — viral
+  if (clicks >= 100)  return 60 * 30;      // 30 min  — popular
+  if (clicks >= 10)   return 60 * 10;      // 10 min  — warm
+  return 60 * 2;                           // 2 min   — cold / new
+}
+
 @Injectable()
 export class UrlsService {
   constructor(
@@ -42,7 +53,8 @@ export class UrlsService {
       },
     });
 
-    await this.cache.set(`url:${shortCode}`, url.originalUrl);
+    // New URLs start cold (0 clicks) — 2-minute TTL
+    await this.cache.set(`url:${shortCode}`, url.originalUrl, ttlForClickCount(0) * 1000);
 
     const baseUrl = this.config.get('app.baseUrl');
     return { shortUrl: `${baseUrl}/${shortCode}`, shortCode, spamScore: score };
@@ -52,11 +64,18 @@ export class UrlsService {
     const cached = await this.cache.get<string>(`url:${shortCode}`);
     if (cached) return cached;
 
-    const url = await this.prisma.url.findUnique({ where: { shortCode } });
+    const url = await this.prisma.url.findUnique({
+      where: { shortCode },
+      include: { _count: { select: { clicks: true } } },
+    });
     if (!url || url.isBlocked) throw new NotFoundException('URL not found');
     if (url.expiresAt && url.expiresAt < new Date()) throw new NotFoundException('URL has expired');
 
-    await this.cache.set(`url:${shortCode}`, url.originalUrl);
+    // Cache with a TTL proportional to how popular the URL already is.
+    // This reinforces the LFU policy: hot URLs stay cached longer, reducing
+    // both DB load and the chance they get evicted before next access.
+    const ttl = ttlForClickCount(url._count.clicks);
+    await this.cache.set(`url:${shortCode}`, url.originalUrl, ttl * 1000);
     return url.originalUrl;
   }
 

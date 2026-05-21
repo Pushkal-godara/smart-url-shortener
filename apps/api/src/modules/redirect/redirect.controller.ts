@@ -1,9 +1,10 @@
-import { Controller, Get, Param, Req, Res, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Param, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request, Response } from 'express';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bullmq';
 import { UrlsService } from '../urls/urls.service';
+import { TokenBucketGuard, TokenBucket } from '../rate-limit/token-bucket.guard';
 
 @ApiTags('Redirect')
 @Controller()
@@ -14,6 +15,8 @@ export class RedirectController {
   ) {}
 
   @Get(':code')
+  @UseGuards(TokenBucketGuard)
+  @TokenBucket({ capacity: 60, refillRate: 10, keyPrefix: 'redirect' })
   @ApiOperation({ summary: 'Redirect to original URL' })
   async redirect(@Param('code') code: string, @Req() req: Request, @Res() res: Response) {
     const originalUrl = await this.urlsService.resolve(code);

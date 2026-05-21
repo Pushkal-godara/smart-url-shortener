@@ -28,6 +28,7 @@ export class AnalyticsService {
         by: ['browser'],
         where: { url: { shortCode } },
         _count: true,
+        orderBy: { _count: { browser: 'desc' } },
         take: 5,
       }),
       this.prisma.$queryRaw`

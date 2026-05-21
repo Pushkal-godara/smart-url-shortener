@@ -2,11 +2,11 @@ import {
   Controller, Post, Get, Delete, Body, Param, UseGuards, Request, HttpCode, HttpStatus,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import { UrlsService } from './urls.service';
 import { ShortenUrlDto } from './dto/shorten-url.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtGuard } from '../../common/guards/optional-jwt.guard';
+import { TokenBucketGuard, TokenBucket } from '../rate-limit/token-bucket.guard';
 
 @ApiTags('URLs')
 @Controller()
@@ -14,8 +14,8 @@ export class UrlsController {
   constructor(private readonly urlsService: UrlsService) {}
 
   @Post('shorten')
-  @UseGuards(OptionalJwtGuard)
-  @Throttle({ short: { limit: 3, ttl: 1000 }, long: { limit: 30, ttl: 60000 } })
+  @UseGuards(OptionalJwtGuard, TokenBucketGuard)
+  @TokenBucket({ capacity: 10, refillRate: 1, keyPrefix: 'shorten' })
   @ApiOperation({ summary: 'Shorten a URL' })
   @ApiResponse({ status: 201, description: 'URL shortened successfully' })
   @ApiResponse({ status: 400, description: 'URL flagged as spam' })

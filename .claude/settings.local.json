@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(New-Item -ItemType Directory -Force -Path \"C:\\\\Projects\\\\practice-projects\\\\smart-url-shortener\\\\apps\\\\api\\\\src\\\\modules\\\\rate-limit\")",
+      "PowerShell(New-Item -ItemType Directory -Force -Path \"C:\\\\Projects\\\\practice-projects\\\\smart-url-shortener\\\\docker\\\\redis\")"
+    ]
+  }
+}
