@@ -5,6 +5,6 @@ import { RedisProvider } from '../cache/redis.provider';
 @Global()
 @Module({
   providers: [RedisProvider, TokenBucketGuard],
-  exports: [TokenBucketGuard],
+  exports: [RedisProvider, TokenBucketGuard],
 })
 export class RateLimitModule {}
