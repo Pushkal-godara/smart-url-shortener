@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import * as path from 'path';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { CacheModule } from '@nestjs/cache-manager';
 import { BullModule } from '@nestjs/bull';
@@ -15,7 +16,14 @@ import appConfig from './config/app.config';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, load: [appConfig] }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: [
+        path.join(process.cwd(), '.env.local'),
+        path.join(process.cwd(), '.env'),
+      ],
+      load: [appConfig],
+    }),
 
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
